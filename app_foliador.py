@@ -1,3 +1,6 @@
+from __future__ import annotations
+
+import io
 import os
 import tkinter as tk
 from tkinter import filedialog, messagebox
@@ -7,46 +10,57 @@ from reportlab.lib.colors import black
 from reportlab.pdfgen import canvas
 
 
-def crear_overlay_numero(ancho: float, alto: float, texto: str, ruta_overlay: str) -> None:
-    """Crea un PDF temporal con el número de página para superponerlo."""
-    c = canvas.Canvas(ruta_overlay, pagesize=(ancho, alto))
+def crear_overlay_numero(ancho: float, alto: float, texto: str, margen_x: float, margen_y: float) -> bytes:
+    """Crea un PDF en memoria con el número de página para superponerlo."""
+    buffer = io.BytesIO()
+    c = canvas.Canvas(buffer, pagesize=(ancho, alto))
     c.setFont("Helvetica", 11)
     c.setFillColor(black)
-    c.drawRightString(ancho - 30, 20, texto)
+    c.drawRightString(ancho - margen_x, margen_y, texto)
     c.save()
+    buffer.seek(0)
+    return buffer.getvalue()
 
 
-def foliar_pdf(ruta_entrada: str, ruta_salida: str, prefijo: str = "Página") -> None:
+def foliar_pdf(
+    ruta_entrada: str,
+    ruta_salida: str,
+    prefijo: str = "Página",
+    inicio: int = 1,
+    margen_x: float = 30,
+    margen_y: float = 20,
+) -> None:
+    """Agrega foliado a todas las páginas del PDF de entrada y guarda el resultado."""
     reader = PdfReader(ruta_entrada)
     writer = PdfWriter()
 
-    for i, pagina in enumerate(reader.pages, start=1):
+    for indice, pagina in enumerate(reader.pages):
+        numero_folio = inicio + indice
         ancho = float(pagina.mediabox.width)
         alto = float(pagina.mediabox.height)
 
-        ruta_overlay = "_overlay_temp.pdf"
-        crear_overlay_numero(ancho, alto, f"{prefijo} {i}", ruta_overlay)
+        texto = f"{prefijo} {numero_folio}" if prefijo else str(numero_folio)
+        overlay_pdf = crear_overlay_numero(ancho, alto, texto, margen_x, margen_y)
+        overlay_reader = PdfReader(io.BytesIO(overlay_pdf))
 
-        overlay_reader = PdfReader(ruta_overlay)
         pagina.merge_page(overlay_reader.pages[0])
         writer.add_page(pagina)
 
-        if os.path.exists(ruta_overlay):
-            os.remove(ruta_overlay)
-
-    with open(ruta_salida, "wb") as f:
-        writer.write(f)
+    with open(ruta_salida, "wb") as archivo_salida:
+        writer.write(archivo_salida)
 
 
 class AppFoliador(tk.Tk):
     def __init__(self) -> None:
         super().__init__()
         self.title("Foliador de PDF")
-        self.geometry("520x250")
+        self.geometry("560x320")
         self.resizable(False, False)
 
         self.ruta_pdf = tk.StringVar()
         self.prefijo = tk.StringVar(value="Página")
+        self.inicio = tk.StringVar(value="1")
+        self.estado = tk.StringVar(value="Selecciona un PDF para comenzar")
 
         self._construir_ui()
 
@@ -56,13 +70,17 @@ class AppFoliador(tk.Tk):
 
         tk.Label(frame, text="Archivo PDF:").grid(row=0, column=0, sticky="w")
 
-        entry = tk.Entry(frame, textvariable=self.ruta_pdf, width=45)
-        entry.grid(row=1, column=0, padx=(0, 8), pady=6, sticky="we")
+        tk.Entry(frame, textvariable=self.ruta_pdf, width=46).grid(
+            row=1, column=0, padx=(0, 8), pady=6, sticky="we"
+        )
 
         tk.Button(frame, text="Buscar...", command=self._seleccionar_pdf).grid(row=1, column=1, pady=6)
 
-        tk.Label(frame, text="Prefijo de folio (opcional):").grid(row=2, column=0, sticky="w", pady=(12, 0))
-        tk.Entry(frame, textvariable=self.prefijo, width=20).grid(row=3, column=0, sticky="w", pady=6)
+        tk.Label(frame, text="Prefijo de folio (opcional):").grid(row=2, column=0, sticky="w", pady=(10, 0))
+        tk.Entry(frame, textvariable=self.prefijo, width=22).grid(row=3, column=0, sticky="w", pady=6)
+
+        tk.Label(frame, text="Número inicial:").grid(row=4, column=0, sticky="w", pady=(10, 0))
+        tk.Entry(frame, textvariable=self.inicio, width=10).grid(row=5, column=0, sticky="w", pady=6)
 
         tk.Button(
             frame,
@@ -72,7 +90,11 @@ class AppFoliador(tk.Tk):
             fg="white",
             padx=16,
             pady=8,
-        ).grid(row=4, column=0, columnspan=2, pady=(20, 0))
+        ).grid(row=6, column=0, columnspan=2, pady=(16, 6))
+
+        tk.Label(frame, textvariable=self.estado, fg="#444", anchor="w", justify="left").grid(
+            row=7, column=0, columnspan=2, sticky="we", pady=(8, 0)
+        )
 
         frame.columnconfigure(0, weight=1)
 
@@ -83,10 +105,11 @@ class AppFoliador(tk.Tk):
         )
         if ruta:
             self.ruta_pdf.set(ruta)
+            self.estado.set(f"Archivo seleccionado: {os.path.basename(ruta)}")
 
     def _ejecutar_foliado(self) -> None:
         ruta_entrada = self.ruta_pdf.get().strip()
-        prefijo = self.prefijo.get().strip() or "Página"
+        prefijo = self.prefijo.get().strip()
 
         if not ruta_entrada:
             messagebox.showwarning("Falta archivo", "Selecciona un archivo PDF primero.")
@@ -94,6 +117,14 @@ class AppFoliador(tk.Tk):
 
         if not os.path.isfile(ruta_entrada):
             messagebox.showerror("Archivo inválido", "El archivo seleccionado no existe.")
+            return
+
+        try:
+            inicio = int(self.inicio.get().strip())
+            if inicio < 1:
+                raise ValueError
+        except ValueError:
+            messagebox.showerror("Número inicial inválido", "Ingresa un número inicial entero mayor o igual a 1.")
             return
 
         ruta_salida = filedialog.asksaveasfilename(
@@ -107,9 +138,13 @@ class AppFoliador(tk.Tk):
             return
 
         try:
-            foliar_pdf(ruta_entrada, ruta_salida, prefijo=prefijo)
+            self.estado.set("Procesando PDF...")
+            self.update_idletasks()
+            foliar_pdf(ruta_entrada, ruta_salida, prefijo=prefijo, inicio=inicio)
+            self.estado.set(f"Listo: {os.path.basename(ruta_salida)}")
             messagebox.showinfo("Listo", f"PDF foliado guardado en:\n{ruta_salida}")
         except Exception as exc:  # noqa: BLE001
+            self.estado.set("Error al foliar el PDF")
             messagebox.showerror("Error", f"No se pudo foliar el PDF:\n{exc}")
 
 

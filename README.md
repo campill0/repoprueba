@@ -1,6 +1,12 @@
 # Foliador de PDF (Windows)
 
-Aplicación de escritorio en Python (Tkinter) para seleccionar un PDF y agregar folios (número de página) automáticamente.
+Aplicación de escritorio en Python (Tkinter) para seleccionar un PDF y agregar folios automáticamente.
+
+## Qué mejora esta versión
+
+- Foliado **sin archivos temporales en disco** (se genera en memoria).
+- Permite definir **prefijo** (ejemplo: `Folio`) o dejarlo vacío para numeración sola.
+- Permite elegir el **número inicial** (por ejemplo comenzar en 10).
 
 ## Requisitos
 
@@ -22,9 +28,10 @@ python app_foliador.py
 ## Cómo usar
 
 1. Haz clic en **Buscar...** y selecciona un PDF.
-2. (Opcional) Cambia el prefijo de foliado (por ejemplo: `Folio`).
-3. Presiona **Foliar PDF**.
-4. Elige dónde guardar el nuevo archivo.
+2. Ajusta el **prefijo** (opcional).
+3. Define el **número inicial**.
+4. Presiona **Foliar PDF**.
+5. Elige dónde guardar el archivo resultante.
 
 ## Crear ejecutable para Windows
 
