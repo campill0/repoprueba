@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import filedialog, messagebox
 
 from pypdf import PdfReader, PdfWriter
-from reportlab.lib.colors import black
+from reportlab.lib.colors import black, white
 from reportlab.pdfgen import canvas
 
 
@@ -14,9 +14,31 @@ def crear_overlay_numero(ancho: float, alto: float, texto: str, margen_x: float,
     """Crea un PDF en memoria con el número de página para superponerlo."""
     buffer = io.BytesIO()
     c = canvas.Canvas(buffer, pagesize=(ancho, alto))
-    c.setFont("Helvetica", 11)
+
+    fuente = "Helvetica"
+    tam_fuente = 11
+    padding_x = 4
+    padding_y = 2
+
+    c.setFont(fuente, tam_fuente)
+
+    texto_ancho = c.stringWidth(texto, fuente, tam_fuente)
+    x_derecha = ancho - margen_x
+    y_base = margen_y
+
+    caja_x = x_derecha - texto_ancho - (padding_x * 2)
+    caja_y = y_base - padding_y
+    caja_ancho = texto_ancho + (padding_x * 2)
+    caja_alto = tam_fuente + (padding_y * 2)
+
+    c.setFillColor(white)
+    c.setStrokeColor(black)
+    c.setLineWidth(1)
+    c.rect(caja_x, caja_y, caja_ancho, caja_alto, fill=1, stroke=1)
+
     c.setFillColor(black)
-    c.drawRightString(ancho - margen_x, margen_y, texto)
+    c.drawRightString(x_derecha - padding_x, y_base + padding_y, texto)
+
     c.save()
     buffer.seek(0)
     return buffer.getvalue()

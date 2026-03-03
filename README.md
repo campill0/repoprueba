@@ -7,6 +7,7 @@ Aplicación de escritorio en Python (Tkinter) para seleccionar un PDF y agregar 
 - Foliado **sin archivos temporales en disco** (se genera en memoria).
 - Permite definir **prefijo** (ejemplo: `Folio`) o dejarlo vacío para numeración sola.
 - Permite elegir el **número inicial** (por ejemplo comenzar en 10).
+- El folio se dibuja sobre una **caja blanca con borde negro (1 px)** para mantener legibilidad sobre fondos con imágenes.
 
 ## Requisitos
 
